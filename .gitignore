@@ -1,0 +1,15 @@
+# окружение и кэши
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# сборка Windows-приложения
+posadka-app/build/
+posadka-app/dist/
+
+# база данных создаётся и заполняется при первом запуске сервера
+posadka-server/posadka.db
+
+# локальные настройки
+*.local

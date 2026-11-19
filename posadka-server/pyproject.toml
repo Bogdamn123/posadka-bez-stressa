@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "posadka-server"
+version = "1.0.0"
+description = "Посадка без стресса — сервер БД (FastAPI + SQLite) и API для сайта и приложения"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "posadka-core>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+[project.scripts]
+posadka-server = "posadka_server.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/posadka_server"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../posadka-core/src"]

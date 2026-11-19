@@ -1,0 +1,9 @@
+{
+  "name": "posadka-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сайт «Посадка без стресса» — раздаётся сервером БД (FastAPI + SQLite)",
+  "scripts": {
+    "dev": "python serve.py"
+  }
+}

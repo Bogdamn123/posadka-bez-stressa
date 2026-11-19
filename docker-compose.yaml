@@ -1,0 +1,15 @@
+# Поднимает сервер «Посадка без стресса»: API, сайт и базу SQLite.
+#   docker compose up --build
+# Сайт и API: http://127.0.0.1:7100/
+services:
+  server:
+    build: .
+    ports:
+      - "7100:7100"
+    volumes:
+      # база переживает пересборку контейнера
+      - posadka-data:/data
+    restart: unless-stopped
+
+volumes:
+  posadka-data:

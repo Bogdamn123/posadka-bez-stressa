@@ -1,0 +1,7 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+posadka-app/build
+posadka-app/dist
+posadka-server/posadka.db

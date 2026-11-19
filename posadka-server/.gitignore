@@ -1,0 +1,6 @@
+# Серверные артефакты
+__pycache__/
+*.pyc
+.pytest_cache/
+posadka.db
+posadka.db-journal

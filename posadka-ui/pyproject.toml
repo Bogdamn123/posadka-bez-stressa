@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "posadka-ui"
+version = "1.0.0"
+description = "Посадка без стресса — экраны (HTML/CSS) и мост к окну"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["posadka-core>=1.0.0"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/posadka_ui"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../posadka-core/src"]

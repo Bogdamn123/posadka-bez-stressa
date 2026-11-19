@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "posadka-app"
+version = "1.0.0"
+description = "Посадка без стресса — настольное приложение (окно и запуск)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "posadka-core>=1.0.0",
+    "posadka-ui>=1.0.0",
+    "pywebview>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+build = ["pyinstaller>=6.0", "pillow"]
+
+[project.scripts]
+posadka = "posadka_app.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/posadka_app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../posadka-ui/src", "../posadka-core/src"]
