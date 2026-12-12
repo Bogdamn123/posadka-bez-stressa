@@ -1,19 +1,16 @@
-# Сервер «Посадка без стресса»: API + сайт + база SQLite.
-# Запуск из исходников, чтобы сохранить раскладку репозитория:
-# сервер ищет posadka-site/ рядом с posadka-server/ (см. default_site_dir в app.py).
+# API, сайт и инструменты переноса данных.
 FROM python:3.13-slim
 
 WORKDIR /app
 
 COPY posadka-core ./posadka-core
 COPY posadka-server ./posadka-server
+
+RUN pip install --no-cache-dir ./posadka-core ./posadka-server
 COPY posadka-site ./posadka-site
 
-RUN pip install --no-cache-dir "fastapi>=0.110" "uvicorn>=0.29"
-
+# Сервер ищет статику рядом с каталогом posadka-server.
 ENV PYTHONPATH=/app/posadka-server/src:/app/posadka-core/src
-# база создаётся и засевается демо-данными при первом запуске
-ENV POSADKA_DB=/data/posadka.db
 
 EXPOSE 7100
 

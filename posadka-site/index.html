@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#123c3a">
 <title>Посадка без стресса — понятный маршрут через аэропорт</title>
 <meta name="description" content="Пошаговый навигатор по аэропорту для пожилых людей и тех, кто летит впервые: план терминала, маршрут без лестниц, напоминания и голосовые подсказки.">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <a class="skip-link" href="#content">Перейти к содержимому</a>
@@ -22,22 +22,22 @@
       <a href="#flights">Рейсы</a>
       <a href="#support">Помощь</a>
     </nav>
-    <a class="header-download" href="/download/PosadkaBezStressa.exe" download>Скачать приложение <span aria-hidden="true">↓</span></a>
+    <a class="header-download account-link" id="account-link" href="#buddy">Зарегистрироваться</a>
   </div>
+  <div class="wrap" aria-live="polite"><a id="buddy-alert" class="buddy-alert" href="#buddy-updates" hidden></a></div>
 </header>
 
 <main id="content">
   <div id="top"></div>
-  <div class="wrap" id="announcements"></div>
 
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span></span> Личный помощник в аэропорту</p>
         <h1>Ваш спокойный маршрут <em>от входа до самолёта</em></h1>
-        <p class="lead">Покажем каждый шаг, построим дорогу к выходу без лестниц и напомним, когда пора идти. Крупно, понятно и без лишней спешки.</p>
+        <p class="lead">Покажем, когда идти к выходу, и проведём по терминалу без лестниц.</p>
         <div class="hero-actions">
-          <a class="btn primary" href="#navigator">Построить маршрут <span aria-hidden="true">→</span></a>
+          <a class="btn primary" href="#demo">Открыть демо <span aria-hidden="true">→</span></a>
+          <a class="btn secondary" href="./mobile/">Приложение для телефона</a>
           <a class="btn secondary" href="/download/PosadkaBezStressa.exe" download>Скачать для Windows</a>
         </div>
         <div class="hero-notes" aria-label="Преимущества приложения">
@@ -45,28 +45,25 @@
         </div>
       </div>
 
-      <div class="journey-card" aria-label="Пример маршрута в приложении">
+      <div class="journey-card" id="demo" aria-label="Демонстрационный рейс">
         <div class="journey-head">
-          <div><span class="overline">Ваш рейс</span><b>SU 1234</b></div>
-          <span class="status-pill">Всё по плану</span>
+          <div><span class="overline">Мой рейс</span><b id="demo-number">SU 1234</b></div>
+          <span class="status-pill">Демо-билет ABC123</span>
         </div>
-        <div class="route-cities"><b>Москва</b><span><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 18-9-5 15-4-5-9-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><i></i></span><b>Сочи</b></div>
-        <div class="journey-time"><span>Посадка <b>14:00</b></span><span>Выход <b>24</b></span></div>
-        <div class="mini-itinerary">
-          <div class="done"><span>1</span><p><b>Регистрация пройдена</b><small>Стойка № 12</small></p><i>✓</i></div>
-          <div class="active"><span>2</span><p><b>Дорога к выходу</b><small>12 минут в спокойном темпе</small></p></div>
-          <div><span>3</span><p><b>Выход № 24</b><small>2 этаж · без лестниц</small></p></div>
-        </div>
-        <div class="journey-help"><span class="help-symbol">?</span><p><b>Если что-то непонятно</b><small>Кнопка помощи всегда на экране</small></p></div>
+        <div class="route-cities"><b id="demo-origin">Москва</b><span><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 18-9-5 15-4-5-9-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><i></i></span><b id="demo-destination">Сочи</b></div>
+        <div class="journey-time"><span>Посадка <b id="demo-board">—</b></span><span>Выход <b id="demo-gate">—</b></span></div>
+        <p class="demo-update" id="demo-update" aria-live="polite">Загружаем рейс…</p>
+        <button class="btn primary demo-route" id="demo-route" type="button" disabled>Показать дорогу без лестниц</button>
+        <button class="btn secondary demo-route" id="demo-gate-action" type="button" disabled>Показать смену выхода</button>
       </div>
     </div>
   </section>
 
   <section class="assurances" aria-label="Особенности интерфейса">
     <div class="wrap assurance-grid">
-      <div><b>01</b><span><strong>Один экран — одно действие</strong><small>Ничего лишнего и запутанного</small></span></div>
-      <div><b>02</b><span><strong>Маршрут с учётом возможностей</strong><small>Лифты, места отдыха, темп ходьбы</small></span></div>
-      <div><b>03</b><span><strong>Подсказки текстом и голосом</strong><small>Можно увеличить текст и контраст</small></span></div>
+      <div><span><strong>Один экран — одно действие</strong><small>Следующий шаг всегда под рукой</small></span></div>
+      <div><span><strong>Маршрут с учётом возможностей</strong><small>Лифты, места отдыха, темп ходьбы</small></span></div>
+      <div><span><strong>Подсказки текстом и голосом</strong><small>Можно увеличить текст и контраст</small></span></div>
     </div>
   </section>
 
@@ -78,7 +75,7 @@
     <div class="steps-grid">
       <article><span class="step-number">1</span><div class="step-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4h18v24H7zM11 9h10M11 14h10M11 19h6M11 24h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><h3>Добавьте рейс</h3><p>По номеру брони приложение найдёт время посадки, стойку регистрации и нужный выход.</p></article>
       <article><span class="step-number">2</span><div class="step-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9v7l5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><h3>Спокойно ожидайте</h3><p>Крупные подсказки помогут пройти регистрацию и досмотр. К выходу напомним заранее.</p></article>
-      <article><span class="step-number">3</span><div class="step-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 12 7l7 5 7-5-6 18-7-5-7 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m12 7 1 13m6-8 1 13" stroke="currentColor" stroke-width="2"/></svg></div><h3>Следуйте по маршруту</h3><p>План терминала покажет, где вы находитесь, а навигатор подскажет каждый поворот.</p></article>
+      <article><span class="step-number">3</span><div class="step-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 12 7l7 5 7-5-6 18-7-5-7 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m12 7 1 13m6-8 1 13" stroke="currentColor" stroke-width="2"/></svg></div><h3>Следуйте по маршруту</h3><p>Отмечайте пройденные ориентиры. Навигатор покажет следующий шаг и переключит этаж.</p></article>
     </div>
   </section>
 
@@ -88,7 +85,7 @@
         <div><p class="section-label">Интерактивный навигатор</p><h2>Весь терминал — на понятном плане</h2></div>
         <p>Выберите, откуда и куда идти. Построим маршрут по коридорам, покажем этажи и объясним каждый шаг.</p>
       </div>
-      <div class="demo-notice"><b>Пулково · Терминал 1</b><span>Пассажирская схема зон по <a href="https://pulkovoairport.ru/passengers/prm/autism/" target="_blank" rel="noopener">официальным описаниям аэропорта</a>. Это не инженерный план — сверяйтесь с указателями в терминале.</span></div>
+      <div class="demo-notice"><b>Учебный план терминала</b><span>Демонстрационные выходы и проходы. Для поездки откройте <a href="https://pulkovoairport.ru/passengers/map/" target="_blank" rel="noopener">карту Пулково</a>.</span></div>
       <div class="navigator-shell">
         <form class="route-controls" id="route-form">
           <label><span>Откуда</span><select id="route-from" aria-label="Начало маршрута"><option>Загружаем план…</option></select></label>
@@ -99,23 +96,53 @@
         </form>
         <div class="navigator-body">
           <div class="map-panel">
-            <div class="map-toolbar"><div class="floor-tabs" id="floor-tabs" aria-label="Этаж терминала"></div><span id="map-floor-name">План этажа</span></div>
-            <div id="terminal-map" class="terminal-map" aria-live="polite"><div class="map-loading">Загружаем план терминала…</div></div>
+            <div class="map-toolbar"><div class="floor-tabs" id="floor-tabs" aria-label="Этаж терминала"></div><div class="map-zoom" aria-label="Масштаб плана"><button type="button" data-zoom="-1" aria-label="Уменьшить">−</button><button type="button" data-zoom="0" aria-label="Сбросить масштаб">100%</button><button type="button" data-zoom="1" aria-label="Увеличить">+</button></div></div>
+            <p class="map-floor-name" id="map-floor-name">План этажа</p>
+            <div id="terminal-map" class="terminal-map"><div class="map-loading">Загружаем план терминала…</div></div>
             <div class="map-legend" id="map-legend"><span><i class="legend-route"></i>Ваш маршрут</span><span><i class="legend-place"></i>Объект терминала</span><span><i class="legend-current"></i>Начало маршрута</span></div>
           </div>
           <aside class="itinerary" aria-label="Описание маршрута">
             <p class="overline">Ваш маршрут</p>
-            <div id="route-summary" class="route-summary"><h3>Выберите места на плане</h3><p>Здесь появятся расстояние, время и подробные указания.</p></div>
-            <ol id="route-steps" class="route-steps"></ol>
+            <div id="route-summary" class="route-summary" aria-live="polite"><h3>Выберите места на плане</h3><p>Здесь появятся расстояние, время и подробные указания.</p></div>
+            <div id="step-guide" class="step-guide" hidden>
+              <div id="current-step" aria-live="polite"></div>
+              <button id="next-step" class="btn primary" type="button">Я дошёл, дальше</button>
+            </div>
+            <details id="route-details" class="route-details" hidden><summary>Все шаги</summary><ol id="route-steps" class="route-steps"></ol></details>
           </aside>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="wrap buddy-band" aria-labelledby="buddy-title">
-    <div><p class="section-label">Попутчик по совместимости</p><h2 id="buddy-title">Не случайный человек, а подходящий маршрут</h2><p>Система сначала отбирает пассажиров того же рейса, общего языка и близкого времени прибытия. Затем сравнивает темп ходьбы и место встречи — и объясняет результат.</p></div>
-    <div class="buddy-criteria"><span><b>40%</b>Один рейс</span><span><b>20%</b>Время в аэропорту</span><span><b>20%</b>Темп ходьбы</span><span><b>10%</b>Общий язык</span><span><b>10%</b>Место встречи</span><p>Полное имя, телефон и медицинские данные в оценке не участвуют. Встреча требует подтверждения обеих сторон.</p></div>
+  <section id="buddy" class="wrap buddy-band" aria-labelledby="buddy-title">
+    <div>
+      <h2 id="buddy-title">Попутчики</h2>
+      <p>Найдите пассажира на свой рейс и договоритесь о встрече в аэропорту. Один аккаунт работает на сайте и в приложении.</p>
+      <p id="account-message" role="status"></p>
+    </div>
+    <div class="buddy-panel">
+      <form id="account-form" class="buddy-form">
+        <h3 id="account-heading">Регистрация пассажира</h3>
+        <label id="account-name-label">Ваше имя <input name="name" type="text" autocomplete="given-name" maxlength="80" required></label>
+        <label>Электронная почта <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Пароль <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <button id="account-submit" class="btn primary" type="submit">Зарегистрироваться</button>
+        <button id="account-toggle" class="btn secondary" type="button">У меня уже есть аккаунт</button>
+      </form>
+      <div id="buddy-account" hidden>
+        <div class="buddy-account"><strong id="account-name"></strong><button id="account-logout" class="btn secondary" type="button">Выйти</button></div>
+        <div id="buddy-updates" aria-live="polite"></div>
+        <form id="buddy-search" class="buddy-form">
+          <label>Ваш рейс <select name="flight_id" required><option value="">Выберите рейс</option></select></label>
+          <label>Темп ходьбы <select name="pace"><option value="slow">Спокойный</option><option value="fast">Обычный</option><option value="aid">С остановками</option></select></label>
+          <label>Во сколько будете в аэропорту <input name="arrival_time" type="time" aria-describedby="buddy-arrival-help"></label>
+          <small id="buddy-arrival-help">Если оставить пустым, возьмём время за час до начала посадки.</small>
+          <label class="buddy-consent"><input name="consent" type="checkbox" required> Согласен показать своё первое имя пассажирам моего рейса для подбора попутчика</label>
+          <button class="btn primary" type="submit">Начать поиск</button>
+        </form>
+      </div>
+    </div>
   </section>
 
   <section id="flights" class="wrap section flights-section">
@@ -123,6 +150,7 @@
       <div><p class="section-label">Всё важное — в одном месте</p><h2>Рейс, билет и выход на посадку</h2></div>
       <p>Расписание и данные демонстрационных билетов загружаются из общей базы сайта и приложения.</p>
     </div>
+    <div id="announcements"></div>
     <div class="flights-layout">
       <div class="schedule-card">
         <div class="card-heading"><h3>Ближайшие рейсы</h3><span class="live-label"><i></i> Данные из базы</span></div>
@@ -166,6 +194,6 @@
 <footer>
   <div class="wrap footer-in"><a class="brand footer-brand" href="#top"><span>Посадка <b>без стресса</b></span></a><p>Учебный проект. Все рейсы, билеты и план терминала на сайте — демонстрационные.</p><a href="#navigator">Открыть навигатор ↑</a></div>
 </footer>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

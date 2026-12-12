@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any, Dict, Optional
 
-from .data import FLIGHT, ROAD, ROUTE_M, SPEED, Flight
+from .data import FLIGHT, WAIT_STEP, Flight
 from .state import State
+from .terminal import TERMINAL, build_route
 
 
 def fmt(m: int) -> str:
@@ -42,17 +44,37 @@ def flight_for(state: State) -> Flight:
     )
 
 
-def walk_min(state: State) -> int:
-    v = SPEED[state.pace or "slow"]
-    return math.ceil(ROUTE_M / v / 60 + ROUTE_M / 300)
+def flight_route(state: State, terminal: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    terminal = terminal or TERMINAL
+    flight = flight_for(state)
+    nodes = {node["id"] for node in terminal["nodes"]}
+    start = f"desk_{flight.desk}"
+    if state.route_start in nodes:
+        start = state.route_start
+    elif state.step == WAIT_STEP and "security_exit" in nodes:
+        start = "security_exit"
+    if start not in nodes:
+        start = "entrance"
+    try:
+        return build_route(start, f"gate_{flight.gate}", terminal=terminal, pace=state.pace or "slow")
+    except ValueError:
+        return None
 
 
-def leave_at(state: State) -> int:
-    return flight_for(state).board - math.ceil(walk_min(state) * 1.5) - 10
+def walk_min(state: State, terminal: Optional[Dict[str, Any]] = None) -> int:
+    route = flight_route(state, terminal)
+    return route["duration_min"] if route else 0
 
 
-def road_left(state: State) -> int:
-    return sum(r["min"] for r in ROAD[state.road:])
+def leave_at(state: State, terminal: Optional[Dict[str, Any]] = None) -> int:
+    return flight_for(state).board - math.ceil(walk_min(state, terminal) * 1.5) - 10
+
+
+def road_left(state: State, terminal: Optional[Dict[str, Any]] = None) -> int:
+    route = flight_route(state, terminal)
+    if not route or state.road >= len(route["steps"]):
+        return 0
+    return route["steps"][state.road]["remaining_min"]
 
 
 @dataclass(frozen=True)
@@ -62,16 +84,19 @@ class Status:
     p: str
 
 
-def status(state: State) -> Status:
-    m, L = state.clock, leave_at(state)
+def status(state: State, terminal: Optional[Dict[str, Any]] = None) -> Status:
+    m, L = state.clock, leave_at(state, terminal)
     flight = flight_for(state)
     if state.step >= 6:
-        return Status("ok", "Вы на месте", f"Отдыхайте. Посадка началась в {fmt(flight.board)}.")
+        return Status("ok", "Вы у выхода", f"Начало посадки в {fmt(flight.board)}.")
+    walk = walk_min(state, terminal)
+    if not walk:
+        return Status("soft", "Уточните дорогу к выходу", "Воспользуйтесь указателями или обратитесь за помощью.")
     if m >= flight.board:
-        return Status("go", "Посадка идёт", "Вам хватит времени дойти спокойно. Нажмите «Дорога».")
+        return Status("go", "Время начала посадки наступило", "Уточните статус на табло и следуйте к выходу.")
     if m >= L:
         return Status("go", f"Пора идти к выходу № {flight.gate}",
-                      f"Дорога займёт около {mins(walk_min(state))}. Вам не нужно торопиться.")
+                      f"Дорога займёт около {walk} мин.")
     if m >= L - 15:
         return Status("soft", "Скоро пора идти", f"Через {mins(L - m)}. Допейте чай и соберите вещи.")
-    return Status("ok", "Всё хорошо, время есть", f"Мы скажем, когда идти. Это будет около {fmt(L)}.")
+    return Status("ok", f"К выходу пора идти в {fmt(L)}", f"Дорога займёт около {walk} мин.")

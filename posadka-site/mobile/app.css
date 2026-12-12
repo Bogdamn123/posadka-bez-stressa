@@ -1,0 +1,112 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 100%;
+  --paper: #f5f4ed;
+  --card: #fffef9;
+  --ink: #152e29;
+  --muted: #465b54;
+  --brand: #17624e;
+  --brand-strong: #0c4d3c;
+  --tint: #e0eee4;
+  --border: #d8ded3;
+  --focus: #ae6426;
+  --notice: #f9e9bb;
+}
+:root.large-text { font-size: 118%; }
+:root.high-contrast {
+  --paper: #fff;
+  --card: #fff;
+  --ink: #050505;
+  --muted: #151515;
+  --brand: #003523;
+  --brand-strong: #001d13;
+  --tint: #e9f6e9;
+  --border: #717171;
+  --focus: #853b00;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.5; }
+button, input { color: inherit; font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+a { color: var(--brand-strong); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+h1, h2, p, dl { margin: 0; }
+h1 { font-size: clamp(2rem, 1.65rem + 2vw, 2.65rem); line-height: 1.12; letter-spacing: -.035em; margin-bottom: 1rem; }
+h2 { font-size: 1.35rem; line-height: 1.25; }
+p + p { margin-top: .65rem; }
+.skip { position: fixed; top: .5rem; left: .5rem; background: var(--card); padding: .75rem; transform: translateY(-160%); z-index: 3; }
+.skip:focus { transform: none; }
+.top, main, .tab-bar > div { width: min(100%, 37rem); margin-inline: auto; }
+.top {
+  padding: max(.6rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .65rem max(1rem, env(safe-area-inset-left));
+  display: flex; justify-content: space-between; align-items: center; gap: .7rem;
+}
+.brand { display: flex; align-items: center; gap: .55rem; font-weight: 740; }
+.brand img { border-radius: 11px; }
+.icon-button { display: grid; place-items: center; width: 48px; min-width: 48px; height: 48px; background: var(--card); border: 1px solid var(--border); border-radius: 15px; font-size: 1.35rem; }
+.icon-button[aria-current] { background: var(--tint); border-color: var(--brand); }
+main { padding: .6rem max(1rem, env(safe-area-inset-right)) calc(6rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+.screen > * + * { margin-top: .8rem; }
+.screen > h1 + * { margin-top: 0; }
+.ticket { padding: 1rem; border-radius: 23px; background: var(--brand-strong); color: #fffdf6; }
+.ticket-head { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.ticket-number { font-weight: 770; letter-spacing: .04em; }
+.ticket-label { margin: 0; background: #e2f0df; color: #194b3a; padding: .25rem .65rem; border-radius: 1rem; font-size: .86rem; }
+.cities { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin-block: .75rem .95rem; font-size: clamp(1.4rem, 1.1rem + 1.6vw, 2.15rem); line-height: 1.16; }
+.cities strong { overflow-wrap: anywhere; }
+.cities span { font-size: 1.18rem; color: #c5e4c7; }
+.ticket-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.65rem), 1fr)); gap: .45rem .65rem; border-top: 1px dashed #a8c8b6; padding-top: .7rem; }
+.ticket-details dt, .flight-date { color: #e0eddf; font-size: .89rem; }
+.ticket-details dd { margin: 0; font-size: 1.38rem; line-height: 1.2; font-weight: 800; }
+.flight-date { margin-top: .65rem; }
+.card { padding: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 20px; }
+.card h2 + p { margin-top: .35rem; }
+.card p { color: var(--muted); }
+.card p + .button, .card h2 + .button, .card .button + .button { margin-top: .75rem; }
+.next-card { background: var(--tint); }
+.button, .text-button {
+  min-height: 48px; display: inline-flex; gap: .45rem; justify-content: center; align-items: center;
+  border-radius: 13px; font-weight: 730; text-decoration: none; text-align: center; line-height: 1.2;
+}
+.button { width: 100%; padding: .65rem .85rem; font-size: 1.04rem; }
+.primary { background: var(--brand); color: white; border: 1px solid var(--brand); }
+.secondary { background: var(--card); color: var(--brand-strong); border: 1px solid var(--brand); }
+.text-button { background: transparent; padding: .5rem .35rem; color: var(--brand-strong); border: 0; text-decoration: underline; text-underline-offset: .18em; }
+.actions { display: flex; flex-wrap: wrap; gap: 0 .7rem; }
+.actions .text-button { text-align: left; }
+summary { min-height: 48px; align-content: center; cursor: pointer; font-weight: 740; }
+details.card { padding-block: .3rem; }
+details[open].card { padding-bottom: 1rem; }
+details p:first-of-type { margin-top: .4rem; }
+.checklist { margin: .35rem 0 0; padding-left: 1.4rem; }
+.checklist li + li { margin-top: .5rem; }
+#booking-form { display: grid; gap: .5rem; }
+#booking-form input { width: 100%; height: 50px; border: 1px solid var(--border); border-radius: 11px; padding: .5rem .65rem; background: var(--paper); }
+.notice { background: var(--notice); color: #3b2c15; padding: .75rem .9rem; border-radius: 13px; font-weight: 700; }
+.intro, .message { color: var(--muted); }
+.message { font-size: .93rem; margin-top: .5rem; }
+.step-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .65rem; color: var(--muted); font-weight: 700; }
+progress { width: 100%; height: .64rem; accent-color: var(--brand); }
+.instruction { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .8rem; margin: .8rem 0; }
+.direction { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--tint); border-radius: 14px; font-size: 1.7rem; line-height: 1; }
+.remaining { font-weight: 730; margin-bottom: .75rem; }
+#next-step { margin-top: .4rem; }
+.step-actions { justify-content: space-between; }
+.floor-tabs { display: flex; gap: .45rem; flex-wrap: wrap; margin: .4rem 0; }
+.floor-tabs button { min-height: 48px; width: auto; }
+canvas { display: block; width: 100%; height: auto; border-radius: 13px; background: #eef1e8; }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: .65rem; min-height: 52px; font-weight: 700; cursor: pointer; }
+.setting + .setting { border-top: 1px solid var(--border); }
+.setting input { width: 1.4rem; height: 1.4rem; accent-color: var(--brand); }
+.tab-bar {
+  position: fixed; inset: auto 0 0; border-top: 1px solid var(--border); background: var(--card); z-index: 1;
+  padding: .35rem max(.55rem, env(safe-area-inset-right)) max(.35rem, env(safe-area-inset-bottom)) max(.55rem, env(safe-area-inset-left));
+}
+.tab-bar > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem; }
+.tab-bar button { display: grid; place-content: center; min-height: 3.15rem; padding: .25rem .12rem; background: transparent; border: 0; border-radius: 12px; font-size: .88rem; line-height: 1.15; font-weight: 720; }
+.tab-bar button span { font-size: 1.2rem; height: 1.38rem; }
+.tab-bar button[aria-current] { background: var(--tint); color: var(--brand-strong); }
+@media (min-width: 40rem) { .card, .ticket { padding-inline: 1.25rem; } }

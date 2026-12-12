@@ -132,17 +132,15 @@ def test_help_event_uses_ticket_gate(http_server):
 
 def test_find_buddy_payload(monkeypatch):
     captured = {}
-    def post(url, payload):
+
+    def post(self, path, method, payload):
         captured.update(payload)
-        return {"status": "searching", "match": None}
-    monkeypatch.setattr("posadka_app.sync._post_json", post)
+        assert (path, method) == ("buddy/search", "POST")
+        return {"active": True, "match": None}
+
+    monkeypatch.setattr(SessionSync, "account_request", post)
     result = SessionSync("sid-1").find_buddy({
-        "ticket": True, "pace": "aid",
-        "flight": {"number": "SU 1234", "board": 840, "display_name": "Анна"},
+        "ticket": True, "pace": "aid", "flight": {"flight_id": 7},
     })
-    assert result["status"] == "searching"
-    assert captured["session_id"] == "sid-1"
-    assert captured["flight_number"] == "SU 1234"
-    assert captured["arrival_time"] == "13:00"
-    assert captured["pace"] == "aid"
-    assert captured["consent"] is True
+    assert result["active"] is True
+    assert captured == {"flight_id": 7, "pace": "aid", "consent": True}

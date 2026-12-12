@@ -22,9 +22,8 @@
     GET   /api/pois                — точки на схеме терминала (?kind=gate…)
     GET   /api/announcements       — активные объявления организаторов
     POST  /api/announcements       — новое объявление
-    POST  /api/buddy-requests      — подбор попутчика и объяснение совместимости
-    POST  /api/buddy-requests/cancel — отменить профиль и предложения
-    PATCH /api/buddy-matches/{id}   — принять, отклонить или отменить предложение
+    /api/account/*                — регистрация и вход пассажира
+    /api/buddy/*                  — поиск, приглашения и уведомления
     POST  /api/help-requests       — заявка на помощь (автоназначение волонтёра)
     GET   /api/help-requests       — заявки (?status=new|assigned|done|cancelled)
     PATCH /api/help-requests/{id}  — сменить статус заявки / оценить помощь
@@ -37,14 +36,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .db import Database, default_db_path
+from .accounts import Accounts
+from .buddy import Buddies
+from .db import Database, database_url
 
 
 class SessionIn(BaseModel):
@@ -74,6 +76,7 @@ class HelpRequestIn(BaseModel):
 class HelpRequestPatch(BaseModel):
     status: Optional[str] = None
     rating: Optional[int] = None
+    session_id: Optional[str] = None
 
 
 class PassengerIn(BaseModel):
@@ -88,25 +91,32 @@ class AnnouncementIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
-class BuddyRequestIn(BaseModel):
-    session_id: str = Field(min_length=1, max_length=80)
-    flight_id: Optional[int] = None
-    flight_number: Optional[str] = Field(default=None, max_length=16)
-    display_name: str = Field(default="Пассажир", max_length=40)
-    pace: str = Field(default="slow", max_length=8)
-    language: str = Field(default="ru", max_length=8)
-    arrival_time: Optional[str] = Field(default=None, max_length=5)
-    meeting_node: str = Field(default="cafe_1", max_length=80)
+class LoginIn(BaseModel):
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class RegisterIn(LoginIn):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class BuddySearchIn(BaseModel):
+    flight_id: int = Field(gt=0, le=2147483647)
+    pace: Literal["slow", "fast", "aid"] = "slow"
     consent: bool
+    arrival_time: Optional[str] = Field(default=None, max_length=5)
 
 
-class BuddyCancelIn(BaseModel):
-    session_id: str = Field(min_length=1, max_length=80)
+class BuddyInviteIn(BaseModel):
+    candidate_id: int = Field(gt=0, le=2147483647)
 
 
-class BuddyMatchPatch(BaseModel):
-    session_id: str = Field(min_length=1, max_length=80)
-    status: str = Field(max_length=16)
+class BuddyResponseIn(BaseModel):
+    status: Literal["accepted", "declined"]
+
+
+ACCOUNT_COOKIE = "posadka_account"
+ACCOUNT_MAX_AGE = 30 * 24 * 60 * 60
 
 
 def _flight_out(f: Dict[str, Any]) -> Dict[str, Any]:
@@ -123,9 +133,11 @@ def default_site_dir() -> Path:
     return Path(__file__).resolve().parents[3] / "posadka-site"
 
 
-def create_app(db_path: "Path | str | None" = None,
+def create_app(dsn: "str | None" = None,
                site_dir: "Path | str | None" = None) -> FastAPI:
-    db = Database(db_path or default_db_path())
+    db = Database(dsn or database_url())
+    accounts = Accounts(db)
+    buddies = Buddies(db)
     app = FastAPI(title="Посадка без стресса — API", version="1.0.0")
     app.state.db = db
 
@@ -142,16 +154,17 @@ def create_app(db_path: "Path | str | None" = None,
 
     @app.get("/api/flight")
     def flight() -> Dict[str, Any]:
-        from posadka_core import data  # импорт здесь: сервер можно поднять и без core
+        from posadka_core import data
 
         f = data.FLIGHT
+        demo = db.get_ticket(data.DEMO_BOOKING)
         return {
             "number": f.number,
             "origin": f.origin,
             "destination": f.destination,
             "dep": f.dep,
             "board": f.board,
-            "gate": f.gate,
+            "gate": demo["gate"] if demo else f.gate,
             "desk": f.desk,
             "dep_time": f"{f.dep // 60:02d}:{f.dep % 60:02d}",
             "board_time": f"{f.board // 60:02d}:{f.board % 60:02d}",
@@ -198,11 +211,14 @@ def create_app(db_path: "Path | str | None" = None,
         t = db.get_ticket(number)
         if t is None:
             raise HTTPException(status_code=404, detail="Билет не найден")
-        t = dict(t)
-        t["dep_time"] = t["dep_at"][11:16]
-        t["board_time"] = t["board_at"][11:16]
-        t["date"] = t["dep_at"][:10]
-        return t
+        return _flight_out(t)
+
+    @app.put("/api/demo/gate")
+    def demo_gate(changed: bool) -> Dict[str, Any]:
+        updated = db.set_demo_gate(changed)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Демонстрационный рейс недоступен")
+        return _flight_out(updated)
 
     # ---------- волонтёры и организаторы ----------
     @app.get("/api/volunteers")
@@ -263,24 +279,98 @@ def create_app(db_path: "Path | str | None" = None,
     def post_announcement(body: AnnouncementIn) -> Dict[str, Any]:
         return {"ok": True, "id": db.add_announcement(body.title.strip(), body.text.strip())}
 
-    # ---------- подбор попутчиков ----------
-    @app.post("/api/buddy-requests", status_code=201)
-    def post_buddy_request(body: BuddyRequestIn) -> Dict[str, Any]:
-        try:
-            return db.request_buddy(body.model_dump())
-        except ValueError as e:
-            raise HTTPException(status_code=422, detail=str(e))
+    def verify_origin(request: Request) -> None:
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc.lower() != request.headers.get("host", "").lower():
+            raise HTTPException(status_code=403, detail="Запрос с другого сайта")
 
-    @app.post("/api/buddy-requests/cancel")
-    def post_buddy_cancel(body: BuddyCancelIn) -> Dict[str, Any]:
-        return db.cancel_buddy(body.session_id)
+    def account_token(request: Request) -> str:
+        authorization = request.headers.get("authorization", "")
+        if authorization.lower().startswith("bearer "):
+            return authorization[7:]
+        if request.method != "GET":
+            verify_origin(request)
+        return request.cookies.get(ACCOUNT_COOKIE, "")
 
-    @app.patch("/api/buddy-matches/{match_id}")
-    def patch_buddy_match(match_id: int, body: BuddyMatchPatch) -> Dict[str, Any]:
+    def current_account(request: Request) -> dict:
+        account = accounts.get(account_token(request))
+        if not account:
+            raise HTTPException(status_code=401, detail="Войдите в аккаунт пассажира")
+        return account
+
+    def sign_in(body: LoginIn, name: Optional[str], request: Request,
+                response: Response, desktop: bool) -> dict:
+        verify_origin(request)
         try:
-            return db.update_buddy_match(match_id, body.session_id, body.status)
-        except ValueError as e:
-            raise HTTPException(status_code=422, detail=str(e))
+            account, token = accounts.sign_in(body.email, body.password, name)
+        except FileExistsError as error:
+            raise HTTPException(status_code=409, detail=str(error))
+        except PermissionError as error:
+            raise HTTPException(status_code=401, detail=str(error))
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        response.headers["Cache-Control"] = "no-store"
+        if desktop:
+            return {"account": account, "token": token}
+        response.set_cookie(ACCOUNT_COOKIE, token, max_age=ACCOUNT_MAX_AGE, httponly=True,
+                            secure=request.url.scheme == "https", samesite="strict")
+        return {"account": account}
+
+    @app.post("/api/account/register", status_code=201)
+    def register(body: RegisterIn, request: Request, response: Response, desktop: bool = False) -> dict:
+        return sign_in(body, body.name, request, response, desktop)
+
+    @app.post("/api/account/login")
+    def login(body: LoginIn, request: Request, response: Response, desktop: bool = False) -> dict:
+        return sign_in(body, None, request, response, desktop)
+
+    @app.get("/api/account")
+    def account(response: Response, passenger: dict = Depends(current_account)) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        return passenger
+
+    @app.post("/api/account/logout")
+    def logout(request: Request, response: Response) -> dict:
+        accounts.sign_out(account_token(request))
+        response.delete_cookie(ACCOUNT_COOKIE)
+        return {"ok": True}
+
+    @app.get("/api/buddy")
+    def buddy_view(response: Response, passenger: dict = Depends(current_account)) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        return buddies.view(passenger["id"])
+
+    @app.post("/api/buddy/search")
+    def buddy_search(body: BuddySearchIn, passenger: dict = Depends(current_account)) -> dict:
+        try:
+            return buddies.search(passenger, body.flight_id, body.pace, body.consent, body.arrival_time)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+
+    @app.post("/api/buddy/invite", status_code=201)
+    def buddy_invite(body: BuddyInviteIn, passenger: dict = Depends(current_account)) -> dict:
+        try:
+            return buddies.invite(passenger["id"], body.candidate_id)
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error))
+
+    @app.patch("/api/buddy/matches/{match_id}")
+    def buddy_response(match_id: int, body: BuddyResponseIn, passenger: dict = Depends(current_account)) -> dict:
+        try:
+            return buddies.respond(passenger["id"], match_id, body.status)
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error))
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error))
+
+    @app.post("/api/buddy/cancel")
+    def buddy_cancel(passenger: dict = Depends(current_account)) -> dict:
+        return buddies.cancel(passenger["id"])
+
+    @app.post("/api/buddy/notifications/{notification_id}/read")
+    def buddy_read(notification_id: int, passenger: dict = Depends(current_account)) -> dict:
+        buddies.read(passenger["id"], notification_id)
+        return {"ok": True}
 
     # ---------- заявки на помощь ----------
     @app.post("/api/help-requests", status_code=201)
@@ -293,8 +383,17 @@ def create_app(db_path: "Path | str | None" = None,
                           limit: int = 50) -> Dict[str, Any]:
         return {"items": db.list_help_requests(status, max(1, min(limit, 200)))}
 
+    @app.get("/api/help-requests/{request_id}")
+    def get_help_request(request_id: int, session_id: str) -> Dict[str, Any]:
+        result = db.get_help_request(request_id)
+        if result is None or result["session_id"] != session_id:
+            raise HTTPException(status_code=404, detail="Заявка не найдена")
+        return result
+
     @app.patch("/api/help-requests/{request_id}")
     def patch_help_request(request_id: int, body: HelpRequestPatch) -> Dict[str, Any]:
+        if body.session_id is not None:
+            get_help_request(request_id, body.session_id)
         try:
             updated = db.update_help_request(request_id, body.status, body.rating)
         except ValueError as e:

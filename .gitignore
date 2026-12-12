@@ -12,4 +12,5 @@ posadka-app/dist/
 posadka-server/posadka.db
 
 # локальные настройки
+.env
 *.local

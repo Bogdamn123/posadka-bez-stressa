@@ -1,19 +1,6 @@
 """Тесты API сервера БД (без поднятия сокета — через TestClient)."""
 from __future__ import annotations
 
-import pytest
-from fastapi.testclient import TestClient
-
-from posadka_server import create_app
-
-
-@pytest.fixture()
-def client(tmp_path):
-    app = create_app(db_path=tmp_path / "test.db", site_dir=tmp_path / "no-site")
-    with TestClient(app) as c:
-        yield c
-
-
 def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
@@ -279,21 +266,46 @@ def test_help_request_has_location(client):
     assert response.json()["location_floor"] == 3
 
 
+def test_help_request_retry_returns_active_request(client):
+    payload = {"kind": "vol", "session_id": "demo-session"}
+    first = client.post("/api/help-requests", json=payload).json()
+    retry = client.post("/api/help-requests", json=payload).json()
+    assert retry["id"] == first["id"]
+    path = f"/api/help-requests/{first['id']}"
+    assert client.get(path, params={"session_id": "another-session"}).status_code == 404
+    assert client.get(path, params={"session_id": payload["session_id"]}).json()["status"] == "assigned"
+    assert client.patch(path, json={"status": "cancelled", "session_id": "another-session"}).status_code == 404
+    assert client.patch(path, json={"status": "cancelled", "session_id": payload["session_id"]}).json()["status"] == "cancelled"
+
+
 def test_flight_updates(client):
-    flight = client.get("/api/flights/SU 2078").json()
+    initial = client.get("/api/tickets/ABC123").json()
+    changed = client.put("/api/demo/gate", params={"changed": "true"}).json()
+    assert initial["gate"] == 24 and changed["gate"] == 25
+    assert changed["previous_gate"] == 24
+    flight = client.get("/api/flights/SU 1234").json()
+    assert flight["gate"] == client.get("/api/tickets/DEF456").json()["gate"] == 25
+    route = client.get("/api/navigation/route", params={"from": "desk_12", "to": "gate_25"}).json()
+    assert route["end"] == "gate_25" and not any(step["kind"] == "stairs" for step in route["steps"])
+    assert client.put("/api/demo/gate", params={"changed": "true"}).json() == changed
     items = client.get(f"/api/flights/{flight['id']}/updates").json()["items"]
     assert len(items) == 1
     assert items[0]["kind"] == "gate"
-    assert items[0]["new_value"] == "10"
+    assert items[0]["new_value"] == "25"
+    reset = client.put("/api/demo/gate", params={"changed": "false"}).json()
+    assert reset["gate"] == 24 and reset["previous_gate"] is None
 
 
-def test_old_database_is_migrated_before_new_indexes(tmp_path):
+def test_old_database_is_migrated(tmp_path, postgres_dsn):
     import sqlite3
     from posadka_server.db import Database
+    from posadka_server.migrate_sqlite import migrate
 
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as conn:
         conn.executescript("""
+            CREATE TABLE sessions (id TEXT PRIMARY KEY);
+            CREATE TABLE flights (id INTEGER PRIMARY KEY AUTOINCREMENT);
             CREATE TABLE tickets (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT NOT NULL UNIQUE,
                 passenger TEXT NOT NULL, flight_id INTEGER NOT NULL, seat TEXT,
@@ -311,8 +323,13 @@ def test_old_database_is_migrated_before_new_indexes(tmp_path):
             );
             INSERT INTO pois (name, kind, x, y, floor)
             VALUES ('Выход № 24', 'gate', 280, 60, 2);
+            INSERT INTO help_requests (id, kind, created_at, updated_at)
+            VALUES (50, 'vol', '2026-01-01', '2026-01-01');
         """)
-    db = Database(path)
+    assert migrate(path, postgres_dsn)["help_requests"] == 1
+    db = Database(postgres_dsn)
+    assert db.get_help_request(50)["status"] == "new"
+    assert db.create_help_request("vol", "another-session")["id"] == 51
     terminal = db.get_terminal()
     assert any(node["id"] == "gate_24" for node in terminal["nodes"])
     assert db.list_pois()[0]["node_id"] == "entrance"

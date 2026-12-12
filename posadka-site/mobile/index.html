@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ed">
+  <meta name="description" content="Пошаговый помощник для пассажиров в аэропорту.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./app.css">
+  <script src="./app.js" defer></script>
+  <title>Посадка без стресса</title>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="top">
+    <div class="brand"><img src="./icon-192.png" alt="" width="37" height="37"><span>Посадка без стресса</span></div>
+    <button class="icon-button" type="button" data-screen-link="settings" aria-label="Настройки"><span aria-hidden="true">⚙</span></button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <noscript><p>Для работы приложения включите JavaScript в браузере.</p></noscript>
+    <section id="flight" class="screen" aria-labelledby="flight-title">
+      <h1 id="flight-title" tabindex="-1">Мой рейс</h1>
+      <article class="ticket">
+        <div class="ticket-head"><p class="ticket-number" id="flight-number">SU 1234</p><p class="ticket-label" id="flight-kind">Демо-рейс</p></div>
+        <div class="cities"><strong id="origin">Москва</strong><span aria-hidden="true">✈</span><strong id="destination">Сочи</strong></div>
+        <dl class="ticket-details">
+          <div><dt>Посадка</dt><dd id="boarding">14:00</dd></div>
+          <div><dt>Выход</dt><dd id="gate">24</dd></div>
+          <div><dt>Вылет</dt><dd id="departure">14:35</dd></div>
+        </dl>
+        <p id="flight-date" class="flight-date" hidden></p>
+      </article>
+      <p id="gate-alert" class="notice" role="status" hidden></p>
+
+      <section class="card next-card" aria-labelledby="next-title">
+        <h2 id="next-title">Дорога к выходу</h2>
+        <p id="route-summary">Маршрут без лестниц с подсказками по пути.</p>
+        <button class="button primary" type="button" data-screen-link="route"><span id="route-action">Начать маршрут</span><span aria-hidden="true">→</span></button>
+      </section>
+
+      <details class="card">
+        <summary>Перед посадкой</summary>
+        <ol class="checklist">
+          <li>Подойдите к стойке регистрации <strong id="desk">№ 12</strong>. Приготовьте паспорт и билет.</li>
+          <li>Сдайте багаж на стойке. Документы и лекарства оставьте при себе.</li>
+          <li>Пройдите досмотр. После него сверяйте выход и время посадки с табло.</li>
+        </ol>
+      </details>
+
+      <details class="card" id="booking-details">
+        <summary>Открыть билет по номеру брони</summary>
+        <form id="booking-form">
+          <label for="booking">Номер брони</label>
+          <input id="booking" name="booking" type="text" maxlength="32" placeholder="ABC123" autocapitalize="characters" spellcheck="false" required>
+          <button class="button primary" type="submit">Найти билет</button>
+          <p id="booking-status" class="message" role="status" hidden></p>
+        </form>
+      </details>
+
+      <div class="actions">
+        <button class="text-button" id="demo-switch" type="button">Показать смену выхода</button>
+        <button class="text-button" id="refresh-flight" type="button" hidden>Обновить рейс</button>
+        <button class="text-button" id="open-demo" type="button" hidden>Вернуться к демо-рейсу</button>
+      </div>
+    </section>
+
+    <section id="route" class="screen" aria-labelledby="route-title" hidden>
+      <h1 id="route-title" tabindex="-1">Маршрут</h1>
+      <p id="route-target" class="intro"></p>
+      <p id="route-gate-alert" class="notice" role="status" hidden></p>
+      <article id="step-card" class="card step-card">
+        <div class="step-head"><span id="step-number"></span><span id="current-floor"></span></div>
+        <progress id="step-progress" value="0" max="1" aria-label="Прогресс маршрута"></progress>
+        <div class="instruction" aria-live="polite" aria-atomic="true">
+          <span id="step-arrow" class="direction" aria-hidden="true">↑</span>
+          <div><h2 id="step-title">Готовим маршрут</h2><p id="step-detail"></p></div>
+        </div>
+        <p id="remaining" class="remaining"></p>
+        <button class="button primary" id="next-step" type="button" hidden>Я на месте <span aria-hidden="true">→</span></button>
+        <div class="actions step-actions">
+          <button class="text-button" id="previous-step" type="button" hidden>← Назад</button>
+          <button class="text-button" id="speak" type="button" hidden>Озвучить</button>
+          <button class="text-button" id="retry-route" type="button" hidden>Повторить загрузку</button>
+        </div>
+        <p id="voice-status" class="message" role="status" hidden></p>
+      </article>
+      <details class="card map-card" id="map-details" hidden>
+        <summary>Учебный план терминала</summary>
+        <div class="floor-tabs" id="floors" aria-label="Этаж на плане"></div>
+        <canvas id="map" width="1000" height="600" role="img" aria-label="Учебный план терминала с маршрутом"></canvas>
+        <p id="map-key" class="message"></p>
+        <a class="text-button" id="official-map" target="_blank" rel="noopener">Официальная карта Пулково ↗</a>
+      </details>
+    </section>
+
+    <section id="help" class="screen" aria-labelledby="help-title" hidden>
+      <h1 id="help-title" tabindex="-1">Помощь</h1>
+      <section class="card" aria-labelledby="support-title">
+        <h2 id="support-title">Помощь в терминале</h2>
+        <p>Обратитесь к сотруднику у информационной стойки или позвоните в справочную Пулково.</p>
+        <a id="help-phone" class="button primary">Позвонить в справочную</a>
+        <button id="volunteer" type="button" class="button secondary" hidden>Запросить помощь волонтёра</button>
+        <p id="help-status" class="message" role="status" hidden></p>
+      </section>
+      <section class="card" aria-labelledby="calm-title">
+        <h2 id="calm-title">Спокойное дыхание</h2>
+        <p>Сядьте удобно и дышите в комфортном темпе.</p>
+        <p id="breath-phase" role="status" hidden></p>
+        <p id="breath-time" class="remaining" hidden></p>
+        <button id="breath" class="button secondary" type="button">Начать на 1 минуту</button>
+      </section>
+    </section>
+
+    <section id="settings" class="screen" aria-labelledby="settings-title" hidden>
+      <h1 id="settings-title" tabindex="-1">Настройки</h1>
+      <div class="card settings">
+        <label class="setting"><span>Крупный текст</span><input id="large-text" type="checkbox"></label>
+        <label class="setting"><span>Высокий контраст</span><input id="contrast" type="checkbox"></label>
+      </div>
+      <details class="card" id="install-guide">
+        <summary>Добавить на главный экран</summary>
+        <p><strong>Android.</strong> Откройте приложение в Chrome. В меню выберите «Установить приложение» или «Добавить на главный экран».</p>
+        <p><strong>iPhone.</strong> Откройте приложение в Safari. Нажмите «Поделиться», затем «На экран „Домой“».</p>
+        <button id="install" class="button primary" type="button" hidden>Установить приложение</button>
+      </details>
+      <p id="offline-status" class="message" role="status"></p>
+    </section>
+  </main>
+
+  <nav class="tab-bar" aria-label="Разделы приложения">
+    <div>
+      <button type="button" data-tab="flight" data-screen-link="flight" aria-current="page"><span aria-hidden="true">✈</span>Мой рейс</button>
+      <button type="button" data-tab="route" data-screen-link="route"><span aria-hidden="true">↱</span>Маршрут</button>
+      <button type="button" data-tab="help" data-screen-link="help"><span aria-hidden="true">?</span>Помощь</button>
+    </div>
+  </nav>
+</body>
+</html>

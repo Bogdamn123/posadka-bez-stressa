@@ -1,4 +1,4 @@
-from posadka_core import Session, State, fmt, leave_at, mins, status, walk_min
+from posadka_core import Session, State, build_route, fmt, leave_at, mins, status, walk_min
 
 
 def test_fmt_and_words():
@@ -9,10 +9,10 @@ def test_fmt_and_words():
 
 
 def test_walk_and_leave():
-    s = State(pace="fast"); assert (walk_min(s), leave_at(s)) == (14, 14 * 60 - 21 - 10)
-    s = State(pace="slow"); assert walk_min(s) == 17
-    s = State(pace="aid"); assert walk_min(s) == 22
-    assert walk_min(State()) == 17  # по умолчанию «медленно»
+    fast, slow, aid = (walk_min(State(pace=pace)) for pace in ("fast", "slow", "aid"))
+    assert fast < slow < aid
+    assert slow == walk_min(State()) == build_route("desk_12", "gate_24")["duration_min"]
+    assert leave_at(State(pace="fast")) == 14 * 60 - 27 - 10
 
 
 def test_status_progression():
@@ -20,7 +20,7 @@ def test_status_progression():
     assert status(s).c == "ok"
     s.clock = leave_at(s) - 5; assert status(s).c == "soft"
     s.clock = leave_at(s); assert status(s).c == "go"
-    s.step = 6; assert status(s).h == "Вы на месте"
+    s.step = 6; assert status(s).h == "Вы у выхода"
 
 
 def test_start_flow_and_persist():
@@ -45,9 +45,34 @@ def test_notifications_on_tick():
 def test_road_to_gate():
     se = Session(State(ticket=True, pace="slow", screen="flight"))
     se.dispatch("go:step"); se.dispatch("toRoad")
-    for _ in range(4):
+    for _ in se.route()["steps"]:
         se.dispatch("roadNext")
     assert (se.state.screen, se.state.step, se.state.hist) == ("step", 6, ["flight"])
+
+
+def test_main_action_follows_departure_progress():
+    se = Session(State(ticket=True, pace="slow", screen="flight"))
+    se.dispatch("whatNow")
+    assert se.state.screen == "step"
+    assert "регистрации" in se.flight_status().h
+    for _ in range(4):
+        se.dispatch("next")
+    se.dispatch("back")
+    se.dispatch("whatNow")
+    assert se.state.screen == "step"
+    assert not se.ready_to_walk()
+    se.dispatch("go:map")
+    assert se.route()["start"] == "security_exit"
+    se.dispatch("back")
+    se.dispatch("back")
+    se.state.clock = leave_at(se.state, se.terminal)
+    se.dispatch("whatNow")
+    assert se.state.screen == "road"
+    assert se.route()["start"] == "security_exit"
+    se.dispatch("roadNext")
+    se.dispatch("back")
+    se.dispatch("whatNow")
+    assert se.state.screen == "road" and se.state.road == 1
 
 
 def test_calm_cycle_and_speech():
@@ -110,4 +135,24 @@ def test_ticket_changes_flight_and_persists():
     restored = Session(State.from_dict(se.state.to_dict()))
     assert restored.state.flight["number"] == "SU 2078"
     assert restored.state.flight["gate"] == 8
-    assert leave_at(restored.state) == 15 * 60 + 50 - 36
+    assert restored.route()["end"] == "gate_8"
+    assert leave_at(restored.state) == 15 * 60 + 50 - 46
+
+
+def test_gate_change_rebuilds_from_confirmed_landmark():
+    se = Session(State(ticket=True, pace="slow", screen="flight"))
+    se.dispatch("toRoad")
+    old_route = se.route()
+    for _ in range(old_route["node_ids"].index("lift_2")):
+        se.dispatch("roadNext")
+    se.change_demo_gate(True)
+    route = se.route()
+    assert route["node_ids"][0] == "lift_2"
+    assert route["end"] == "gate_25"
+    assert route["steps"] != old_route["steps"]
+    assert se.state.road == 0 and se.state.screen == "road"
+    restored = Session(State.from_dict(se.state.to_dict()))
+    assert restored.route()["start"] == "lift_2"
+    assert restored.route()["end"] == "gate_25"
+    se.change_demo_gate(False)
+    assert se.route()["start"] == "desk_12" and se.route()["end"] == "gate_24"

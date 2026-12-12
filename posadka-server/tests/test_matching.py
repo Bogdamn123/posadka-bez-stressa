@@ -1,6 +1,5 @@
 from fastapi.testclient import TestClient
 
-from posadka_server import create_app
 from posadka_server.matching import compatibility
 
 
@@ -32,44 +31,78 @@ def test_matching_explains_score():
     assert any("Темп ходьбы совместим" in reason for reason in result["reasons"])
 
 
-def test_api_finds_and_cancels_buddy(tmp_path):
-    app = create_app(db_path=tmp_path / "matching.db", site_dir=tmp_path / "no-site")
-    with TestClient(app) as client:
-        response = client.post("/api/buddy-requests", json=request_payload())
-        assert response.status_code == 201
-        result = response.json()
-        assert result["status"] == "matched"
-        match = result["match"]
-        assert match["display_name"] == "Нина"
-        assert match["score"] == 100
-        assert match["status"] == "pending"
-        assert match["meeting_node"] == "cafe_1"
-        assert any("Один рейс" in reason for reason in match["reasons"])
-
-        forbidden = client.patch(f"/api/buddy-matches/{match['id']}",
-                                 json={"session_id": "passenger-1", "status": "accepted"})
-        assert forbidden.status_code == 422
-        accepted = client.patch(f"/api/buddy-matches/{match['id']}",
-                                json={"session_id": "demo-nina", "status": "accepted"})
-        assert accepted.status_code == 200
-        assert accepted.json()["status"] == "accepted"
-        repeated = client.post("/api/buddy-requests", json=request_payload()).json()
-        assert repeated["match"]["status"] == "accepted"
-
-        cancelled = client.post("/api/buddy-requests/cancel", json={"session_id": "passenger-1"})
-        assert cancelled.json()["status"] == "cancelled"
+def register(client, name, email, desktop=False):
+    response = client.post("/api/account/register", params={"desktop": str(desktop).lower()},
+                           json={"name": name, "email": email, "password": "test-pass-2026"})
+    assert response.status_code == 201, response.text
+    return response.json()
 
 
-def test_api_returns_searching_for_other_flight(tmp_path):
-    app = create_app(db_path=tmp_path / "matching.db", site_dir=tmp_path / "no-site")
-    with TestClient(app) as client:
-        response = client.post("/api/buddy-requests", json=request_payload(flight_id=None, flight_number="SU 2078"))
-        assert response.status_code == 201
-        assert response.json() == {"status": "searching", "match": None}
+def test_invitation_between_desktop_and_website(app):
+    with TestClient(app) as desktop, TestClient(app) as web, TestClient(app) as stranger:
+        assert stranger.get("/api/buddy").status_code == 401
+        anna = register(desktop, "Анна Иванова", "anna@example.test", desktop=True)
+        desktop.headers["Authorization"] = f"Bearer {anna['token']}"
+        register(web, "Нина Петрова", "nina@example.test")
+        register(stranger, "Пётр", "petr@example.test")
+        payload = {"flight_id": 1, "consent": True, "pace": "slow"}
+        assert web.post("/api/buddy/search", json=payload).json()["candidate"] is None
+        candidate = desktop.post("/api/buddy/search", json=payload).json()["candidate"]
+        assert candidate["display_name"] == "Нина"
+        assert candidate["score"] == 100
+
+        response = desktop.post("/api/buddy/invite", json={"candidate_id": candidate["id"]})
+        assert response.status_code == 201, response.text
+        outgoing = response.json()["match"]
+        assert outgoing["status"] == "pending" and outgoing["outgoing"]
+        incoming = web.get("/api/buddy").json()
+        assert incoming["match"]["id"] == outgoing["id"]
+        assert incoming["match"]["display_name"] == "Анна"
+        assert incoming["match"]["meeting_time"] == "13:00"
+        assert incoming["match"]["meeting_floor"] == 3
+        assert incoming["match"]["outgoing"] is False
+        assert [notice["kind"] for notice in incoming["notifications"]] == ["invite"]
+
+        path = f"/api/buddy/matches/{outgoing['id']}"
+        acceptance = {"status": "accepted"}
+        assert desktop.patch(path, json=acceptance).status_code == 409
+        assert stranger.patch(path, json=acceptance).status_code == 404
+        assert web.patch(path, json=acceptance).json()["match"]["status"] == "accepted"
+        assert web.patch(path, json=acceptance).json()["notifications"] == []
+        notice, = desktop.get("/api/buddy").json()["notifications"]
+        assert notice["kind"] == "accepted" and notice["display_name"] == "Нина"
+        read_path = f"/api/buddy/notifications/{notice['id']}/read"
+        assert stranger.post(read_path).status_code == 200
+        assert desktop.get("/api/buddy").json()["notifications"] == [notice]
+        assert desktop.post(read_path).status_code == 200
+        assert desktop.get("/api/buddy").json()["notifications"] == []
+        assert desktop.post("/api/buddy/cancel").json()["active"] is False
+        assert web.get("/api/buddy").json()["match"] is None
 
 
-def test_api_requires_consent(tmp_path):
-    app = create_app(db_path=tmp_path / "matching.db", site_dir=tmp_path / "no-site")
-    with TestClient(app) as client:
-        response = client.post("/api/buddy-requests", json=request_payload(consent=False))
-        assert response.status_code == 422
+def test_login_with_same_account_and_profile(app, client):
+    new_account = register(client, "Анна", "Anna@example.test")["account"]
+    payload = {"flight_id": 1, "consent": True}
+    assert client.post("/api/buddy/search", json=payload).json()["active"] is True
+    assert client.post("/api/account/logout").status_code == 200
+    assert client.get("/api/account").status_code == 401
+    with TestClient(app) as desktop:
+        response = desktop.post("/api/account/login?desktop=true",
+                                json={"email": "anna@example.test", "password": "test-pass-2026"})
+        assert response.json()["account"] == new_account
+        desktop.headers["Authorization"] = f"Bearer {response.json()['token']}"
+        assert desktop.get("/api/buddy").json()["active"] is True
+
+
+def test_declining_invitation_and_flight_constraints(app, client):
+    register(client, "Анна", "anna@example.test")
+    with TestClient(app) as other:
+        register(other, "Нина", "nina@example.test")
+        assert client.post("/api/buddy/search", json={"flight_id": 1, "consent": False}).status_code == 422
+        assert client.post("/api/buddy/search", json={"flight_id": 1, "consent": True}).json()["candidate"] is None
+        assert other.post("/api/buddy/search", json={"flight_id": 2, "consent": True}).json()["candidate"] is None
+        candidate = other.post("/api/buddy/search", json={"flight_id": 1, "consent": True}).json()["candidate"]
+        match = other.post("/api/buddy/invite", json={"candidate_id": candidate["id"]}).json()["match"]
+        assert client.patch(f"/api/buddy/matches/{match['id']}", json={"status": "declined"}).status_code == 200
+        state = other.get("/api/buddy").json()
+        assert state["match"] is None and state["notifications"] == [] and state["candidate"] is None

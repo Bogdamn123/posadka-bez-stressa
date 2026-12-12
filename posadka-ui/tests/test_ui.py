@@ -54,6 +54,19 @@ def test_terminal_plan_uses_navigation_graph():
     assert "Выход № 24" in floor_html
 
 
+def test_flight_offers_one_primary_action_and_road_starts_with_arrow():
+    se = Session(State(ticket=True, pace="slow", screen="flight"))
+    flight = render_app(se)
+    assert flight.count('class="primary"') == 1
+    assert 'data-act="whatNow">Что мне сейчас делать?' in flight
+    assert '<li aria-current="step"><span>Регистрация</span></li>' in flight
+    assert "Показать дорогу к выходу" not in flight
+    se.dispatch("toRoad")
+    road = render_app(se)
+    assert '<main><div class="arrow"' in road
+    assert 'data-act="go:map">Карта' in road
+
+
 def test_ticket_flight_is_used_in_screens_and_map():
     se = Session()
     se.apply_ticket({

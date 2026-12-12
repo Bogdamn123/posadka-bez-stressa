@@ -16,6 +16,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from .storage import read_json, write_json
+
 DEFAULT_SERVER_URL = "http://127.0.0.1:7100"
 ENV_URL = "POSADKA_SERVER_URL"
 
@@ -59,9 +61,9 @@ def _get_json(url: str, timeout: float = 1.5) -> Dict[str, Any]:
         return json.loads(response.read().decode("utf-8"))
 
 
-def _post_json(url: str, payload: Dict[str, Any], timeout: float = 1.5) -> Dict[str, Any]:
+def _post_json(url: str, payload: Dict[str, Any], timeout: float = 1.5, method: str = "POST") -> Dict[str, Any]:
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST",
+    req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
@@ -74,10 +76,17 @@ class SessionSync:
         self.session_id = session_id
         self.base_url = (base_url or server_url()).rstrip("/")
         self._last_state: Optional[str] = None
+        self._account_file: Optional[Path] = None
+        self.account_token = ""
 
     @classmethod
     def for_store(cls, store_path: Path, base_url: Optional[str] = None) -> "SessionSync":
-        return cls(load_or_create_session_id(store_path.parent), base_url)
+        sync = cls(load_or_create_session_id(store_path.parent), base_url)
+        sync._account_file = store_path.with_name("account_session.json")
+        saved = read_json(sync._account_file) or {}
+        if saved.get("server") == sync.base_url and isinstance(saved.get("token"), str):
+            sync.account_token = saved["token"]
+        return sync
 
     # ---------- внутреннее ----------
     def _fire_and_forget(self, method: str, path: str, payload: Dict[str, Any]) -> None:
@@ -111,28 +120,58 @@ class SessionSync:
                 return None
             raise
 
+    def set_demo_gate(self, changed: bool) -> Dict[str, Any]:
+        value = "true" if changed else "false"
+        url = f"{self.base_url}/api/demo/gate?changed={value}"
+        req = urllib.request.Request(url, method="PUT")
+        with urllib.request.urlopen(req, timeout=1.5) as response:
+            return json.load(response)
+
+    def request_help(self, location: Optional[str]) -> Dict[str, Any]:
+        result = _post_json(f"{self.base_url}/api/help-requests",
+                            {"kind": "vol", "session_id": self.session_id, "location_node": location})
+        self._fire_and_forget("POST", "/api/events", {"kind": "vol", "session_id": self.session_id})
+        return result
+
+    def fetch_help(self, request_id: int) -> Dict[str, Any]:
+        query = urllib.parse.urlencode({"session_id": self.session_id})
+        return _get_json(f"{self.base_url}/api/help-requests/{request_id}?{query}")
+
+    def cancel_help(self, request_id: int) -> Dict[str, Any]:
+        return _post_json(f"{self.base_url}/api/help-requests/{request_id}",
+                          {"status": "cancelled", "session_id": self.session_id}, method="PATCH")
+
+    def clear_account(self) -> None:
+        self.account_token = ""
+        if self._account_file:
+            write_json(self._account_file, {})
+
+    def account_request(self, path: str, method: str = "GET",
+                        payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+        headers = {"Content-Type": "application/json"}
+        if self.account_token:
+            headers["Authorization"] = f"Bearer {self.account_token}"
+        request = urllib.request.Request(f"{self.base_url}/api/{path}", data, headers, method=method)
+        with urllib.request.urlopen(request, timeout=3) as response:
+            return json.load(response)
+
+    def sign_in(self, mode: str, fields: Dict[str, str]) -> Dict[str, Any]:
+        result = self.account_request(f"account/{mode}?desktop=true", "POST", fields)
+        self.account_token = result["token"]
+        if self._account_file:
+            write_json(self._account_file, {"server": self.base_url, "token": self.account_token})
+        return result["account"]
+
     def find_buddy(self, state: Dict[str, Any]) -> Dict[str, Any]:
         flight = state.get("flight") or {}
-        if not flight and not state.get("ticket"):
-            raise ValueError("Сначала добавьте рейс")
-        board = int(flight.get("board", 14 * 60))
-        arrival = max(0, board - 60)
-        payload = {
-            "session_id": self.session_id,
-            "flight_id": flight.get("flight_id"),
-            "flight_number": flight.get("number", "SU 1234"),
-            "display_name": flight.get("display_name", "Пассажир"),
-            "pace": state.get("pace") or "slow",
-            "language": "ru",
-            "arrival_time": f"{arrival // 60:02d}:{arrival % 60:02d}",
-            "meeting_node": "cafe_1",
-            "consent": True,
-        }
-        return _post_json(f"{self.base_url}/api/buddy-requests", payload)
-
-    def cancel_buddy(self) -> Dict[str, Any]:
-        return _post_json(f"{self.base_url}/api/buddy-requests/cancel",
-                          {"session_id": self.session_id})
+        flight_id = flight.get("flight_id")
+        if not flight_id:
+            number = urllib.parse.quote(flight.get("number") or "SU 1234")
+            flight_id = _get_json(f"{self.base_url}/api/flights/{number}")["id"]
+        return self.account_request("buddy/search", "POST", {
+            "flight_id": flight_id, "pace": state.get("pace") or "slow", "consent": True,
+        })
 
     def push_state(self, state: Dict[str, Any]) -> None:
         """Отправить снимок состояния (одинаковые подряд не шлём)."""

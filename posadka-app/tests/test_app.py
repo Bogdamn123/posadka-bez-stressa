@@ -41,6 +41,8 @@ def test_window_state_roundtrip(tmp_path):
 
 
 class FakeSync:
+    account_token = ""
+
     def fetch_terminal(self):
         return None
 
@@ -57,15 +59,23 @@ class FakeSync:
     def push_act_event(self, act, state):
         pass
 
-    def find_buddy(self, state):
-        return {"status": "matched", "match": {
-            "display_name": "Нина", "score": 100, "status": "pending",
-            "reasons": ["Один рейс: SU 1234", "Одинаковый темп"],
-            "meeting_name": "Кафе «Пекарня»", "meeting_floor": 3,
-        }}
+    def sign_in(self, mode, fields):
+        self.account_token = "test-token"
+        return {"id": 1, "name": fields["name"]}
 
-    def cancel_buddy(self):
-        return {"status": "cancelled"}
+    def find_buddy(self, state):
+        return {"active": True, "candidate": {"id": 2, "display_name": "Нина", "score": 100,
+                                               "reasons": ["Один рейс: SU 1234"]}}
+
+    def account_request(self, path, method="GET", payload=None):
+        if path == "buddy/invite":
+            assert payload == {"candidate_id": 2}
+            return {"active": True, "match": {
+                "id": 7, "display_name": "Нина", "outgoing": True, "status": "pending",
+                "flight_number": "SU 1234", "meeting_time": "13:00",
+                "meeting_name": "Кафе «Пекарня»", "meeting_floor": 3,
+            }}
+        return {"active": False, "notifications": []}
 
 
 def test_booking_loads_flight_from_database(tmp_path):
@@ -89,17 +99,35 @@ def test_booking_validation_and_not_found(tmp_path):
 
 def test_buddy_matching_and_cancel(tmp_path):
     api = Api(build_session(StateStore(tmp_path)), StateStore(tmp_path), FakeSync())
-    api.act("demoTicket"); api.act("pace:slow"); api.act("go:buddy")
+    api.act("demoTicket"); api.act("pace:slow"); api.act("go:register")
+    result = api.account_submit({"mode": "register", "name": "Анна",
+                                 "email": "anna@example.test", "password": "test-secret"})
+    assert "Аккаунт пассажира" in result["html"]
+    assert "test-secret" not in result["html"]
+    api.act("go:buddy")
     result = api.act("buddyFind")
-    assert "Найден кандидат: Нина" in result["html"]
+    assert "Подходит пассажир · Нина" in result["html"]
     assert "Совместимость 100%" in result["html"]
     assert "Один рейс: SU 1234" in result["html"]
+    result = api.act("buddyInvite:2")
+    assert "Приглашение отправлено" in result["html"]
     assert "3 этаж" in result["html"]
     result = api.act("buddyCancel")
-    assert "Как подбираем" in result["html"]
-
+    assert "Согласен, начать поиск" in result["html"]
 
 def test_buddy_requires_flight(tmp_path):
     api = Api(build_session(StateStore(tmp_path)), StateStore(tmp_path), FakeSync())
     result = api.act("buddyFind")
     assert "Сначала добавьте рейс" in result["banner"]
+
+
+def test_offline_help_does_not_claim_a_volunteer_is_on_the_way(tmp_path):
+    store = StateStore(tmp_path)
+    api = Api(build_session(store), store)
+    api.act("demoTicket")
+    api.act("pace:slow")
+    api.act("go:help")
+    result = api.act("vol")
+    assert "Не удалось подтвердить отправку" in result["banner"]
+    assert "Позвонить в службу помощи" in result["html"]
+    assert "Назначен помощник" not in result["html"]

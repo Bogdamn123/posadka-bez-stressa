@@ -1,15 +1,34 @@
-# Поднимает сервер «Посадка без стресса»: API, сайт и базу SQLite.
-#   docker compose up --build
-# Сайт и API: http://127.0.0.1:7100/
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: posadka
+      POSTGRES_USER: posadka
+      POSTGRES_PASSWORD: ${POSADKA_POSTGRES_PASSWORD:-posadka-local}
+    volumes:
+      - posadka-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U posadka -d posadka"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
   server:
     build: .
+    environment:
+      POSADKA_DATABASE_URL: postgresql://posadka@postgres:5432/posadka
+      PGPASSWORD: ${POSADKA_POSTGRES_PASSWORD:-posadka-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
-      - "7100:7100"
+      - "${POSADKA_BIND:-127.0.0.1}:7100:7100"
     volumes:
-      # база переживает пересборку контейнера
-      - posadka-data:/data
+      # Том предыдущей версии доступен только для одноразового переноса.
+      - posadka-data:/legacy:ro
     restart: unless-stopped
 
 volumes:
+  posadka-postgres:
   posadka-data:

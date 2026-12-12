@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from .data import START_CLOCK
+from .data import FLIGHT, LAST_STEP, START_CLOCK
 
 STATE_VERSION_KEY = "posadka-bez-stressa-v1"  # имя ключа/файла как в оригинале
 
@@ -31,14 +31,17 @@ class State:
     clock: int = START_CLOCK
     step: int = 0
     road: int = 0
+    route_start: str = ""
     map_floor: int = 0
     vol: bool = False
+    help_request: Dict[str, Any] = field(default_factory=dict)
     buddy: bool = False
     buddy_data: Dict[str, Any] = field(default_factory=dict)
     breath: Optional[Breath] = None  # не сохраняется
 
     PERSISTED = ("screen", "hist", "ticket", "booking", "flight", "pace", "size",
-                 "contrast", "speak", "clock", "step", "road", "map_floor", "vol", "buddy", "buddy_data")
+                 "contrast", "speak", "clock", "step", "road", "route_start", "map_floor", "vol",
+                 "help_request", "buddy", "buddy_data")
 
     def to_dict(self) -> Dict[str, Any]:
         return {k: getattr(self, k) for k in self.PERSISTED}
@@ -50,6 +53,13 @@ class State:
             for k in cls.PERSISTED:
                 if k in data:
                     setattr(s, k, data[k])
+            if "route_start" not in data and isinstance(s.road, int) and s.road > 0:
+                legacy_nodes = ("cafe_1", "board_1", "lift_1", "lift_2")
+                if s.step == LAST_STEP and isinstance(s.flight, dict):
+                    s.route_start = f"gate_{s.flight.get('gate', FLIGHT.gate)}"
+                else:
+                    s.route_start = legacy_nodes[min(s.road, len(legacy_nodes) - 1)]
+                s.road = 0
         return s
 
     def boot(self) -> None:
@@ -68,5 +78,9 @@ class State:
             self.flight = {}
         if not isinstance(self.booking, str):
             self.booking = ""
+        if not isinstance(self.route_start, str):
+            self.route_start = ""
         if not isinstance(self.buddy_data, dict):
             self.buddy_data = {}
+        if not isinstance(self.help_request, dict):
+            self.help_request = {}

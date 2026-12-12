@@ -10,10 +10,10 @@ from .icons import GEAR
 from .screens import SCREENS
 
 _NO_BACK = ("start", "pace", "flight")
-_NO_HELP = ("help", "start", "pace", "settings", "buddy")
+_NO_HELP = ("help", "start", "pace", "settings", "buddy", "account", "register", "login")
 
 # Экраны, при смене которых страница прокручивается к началу (как в оригинале)
-SCROLL_ACTS = ("go", "back", "next", "toRoad", "roadNext", "demoTicket", "bookingGo", "pace")
+SCROLL_ACTS = ("go", "back", "next", "whatNow", "toRoad", "roadNext", "demoTicket", "bookingGo", "pace")
 
 
 def render_app(se: Session) -> str:
@@ -30,7 +30,18 @@ def render_app(se: Session) -> str:
               f'{GEAR}</button></div></header>')
     help_btn = ('' if sc in _NO_HELP else
                 '<div class="help-wrap"><button class="help" data-act="go:help">Мне нужна помощь</button></div>')
-    return topbar + SCREENS[sc](se) + help_btn + '<div class="pad-bottom"></div>'
+    account_link = ""
+    alerts = ""
+    if sc not in ("account", "register", "login"):
+        action = "account" if se.account else "register"
+        label = "Аккаунт" if se.account else "Зарегистрироваться"
+        account_link = f'<button class="small" data-act="go:{action}">{label}</button>'
+    if sc != "buddy" and se.buddy_online.get("notifications"):
+        notice = se.buddy_online["notifications"][0]
+        label = "Попутчик принял приглашение" if notice["kind"] == "accepted" else "Вам пришло приглашение"
+        alerts = f'<button class="small buddy-alert" data-act="go:buddy">{label}</button>'
+    account_bar = f'<div class="account-bar" aria-live="polite">{account_link}{alerts}</div>' if account_link or alerts else ""
+    return topbar + account_bar + SCREENS[sc](se) + help_btn + '<div class="pad-bottom"></div>'
 
 
 def render_banner(se: Session) -> Optional[str]:

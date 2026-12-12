@@ -6,15 +6,17 @@ import heapq
 import math
 from typing import Any, Dict, List, Optional
 
+from .data import SPEED
+
 METERS_PER_UNIT = 0.55
 
 TERMINAL: Dict[str, Any] = {
     "id": "pulkovo-led-passenger-map",
-    "name": "Терминал 1 · внутренние вылеты",
+    "name": "Учебный терминал · внутренние вылеты",
     "airport": "Пулково (LED)",
     "is_demo": True,
-    "map_accuracy": "Схема зон по официальным описаниям Пулково, не инженерный план",
-    "source_url": "https://pulkovoairport.ru/passengers/prm/autism/",
+    "map_accuracy": "Учебный план, не инженерный план Пулково",
+    "source_url": "https://pulkovoairport.ru/passengers/map/",
     "width": 1000,
     "height": 600,
     "meters_per_unit": METERS_PER_UNIT,
@@ -23,13 +25,14 @@ TERMINAL: Dict[str, Any] = {
             "number": 3,
             "name": "Вылет · регистрация и досмотр",
             "areas": [
-                {"x": 40, "y": 300, "width": 900, "height": 250, "kind": "public", "label": "ОБЩАЯ ЗОНА ВЫЛЕТА"},
-                {"x": 60, "y": 70, "width": 190, "height": 160, "kind": "food", "label": "КАФЕ И ОТДЫХ"},
-                {"x": 275, "y": 70, "width": 200, "height": 160, "kind": "service", "label": "СЕРВИСЫ"},
-                {"x": 495, "y": 70, "width": 200, "height": 180, "kind": "hall", "label": "ЗАЛ РЕГИСТРАЦИИ"},
-                {"x": 720, "y": 70, "width": 210, "height": 250, "kind": "secure", "label": "ВХОДНОЙ ДОСМОТР"},
-                {"x": 70, "y": 355, "width": 400, "height": 115, "kind": "checkin", "label": "СТОЙКИ РЕГИСТРАЦИИ"},
-                {"x": 740, "y": 385, "width": 170, "height": 110, "kind": "transport", "label": "ЛИФТЫ И ЛЕСТНИЦА"},
+                {"kind": "outline", "points": "40,248 52,248 52,62 950,62 950,490 918,490 918,530 567,530 567,564 402,564 402,530 40,530"},
+                {"x": 62, "y": 75, "width": 183, "height": 145, "kind": "food", "label": "Кафе"},
+                {"x": 257, "y": 75, "width": 199, "height": 145, "kind": "service", "label": "Сервисы"},
+                {"x": 479, "y": 75, "width": 218, "height": 104, "kind": "hall", "label": ""},
+                {"x": 720, "y": 75, "width": 213, "height": 216, "kind": "secure", "label": "Досмотр"},
+                {"x": 65, "y": 345, "width": 335, "height": 79, "kind": "checkin", "label": "Регистрация"},
+                {"x": 735, "y": 393, "width": 90, "height": 84, "kind": "transport", "label": ""},
+                {"x": 835, "y": 393, "width": 93, "height": 84, "kind": "transport", "label": ""},
             ],
             "fixtures": [
                 {"x": 95, "y": 392, "width": 45, "height": 22, "kind": "counter"},
@@ -38,35 +41,42 @@ TERMINAL: Dict[str, Any] = {
                 {"x": 260, "y": 392, "width": 45, "height": 22, "kind": "counter"},
                 {"x": 315, "y": 392, "width": 45, "height": 22, "kind": "counter"},
                 {"x": 370, "y": 392, "width": 45, "height": 22, "kind": "counter"},
-                {"x": 738, "y": 120, "width": 8, "height": 150, "kind": "wall"},
-                {"x": 775, "y": 120, "width": 8, "height": 150, "kind": "wall"},
-                {"x": 812, "y": 120, "width": 8, "height": 150, "kind": "wall"},
-                {"x": 849, "y": 120, "width": 8, "height": 150, "kind": "wall"},
-                {"x": 886, "y": 120, "width": 8, "height": 150, "kind": "wall"},
+                {"x": 738, "y": 127, "width": 8, "height": 65, "kind": "wall"},
+                {"x": 775, "y": 127, "width": 8, "height": 65, "kind": "wall"},
+                {"x": 812, "y": 127, "width": 8, "height": 65, "kind": "wall"},
+                {"x": 849, "y": 127, "width": 8, "height": 65, "kind": "wall"},
+                {"x": 886, "y": 127, "width": 8, "height": 65, "kind": "wall"},
                 {"x": 510, "y": 115, "width": 155, "height": 12, "kind": "screen"},
+                {"x": 415, "y": 558, "width": 52, "height": 9, "kind": "door"},
+                {"x": 501, "y": 558, "width": 52, "height": 9, "kind": "door"},
             ],
         },
         {
             "number": 2,
             "name": "Внутренние вылеты · выходы и ожидание",
             "areas": [
-                {"x": 40, "y": 45, "width": 900, "height": 180, "kind": "gates", "label": "ВНУТРЕННИЕ ВЫЛЕТЫ"},
-                {"x": 40, "y": 250, "width": 900, "height": 300, "kind": "hall", "label": "ГАЛЕРЕЯ ОЖИДАНИЯ"},
-                {"x": 60, "y": 320, "width": 300, "height": 190, "kind": "lounge", "label": "ТИХАЯ ЗОНА ОТДЫХА"},
-                {"x": 390, "y": 320, "width": 200, "height": 160, "kind": "food", "label": "КАФЕ И МАГАЗИНЫ"},
-                {"x": 620, "y": 340, "width": 120, "height": 110, "kind": "service", "label": "СЕРВИСЫ"},
-                {"x": 760, "y": 385, "width": 170, "height": 110, "kind": "transport", "label": "ЛИФТЫ И ЛЕСТНИЦА"},
+                {"kind": "outline", "points": "42,252 70,252 70,82 91,82 91,50 398,50 398,82 520,82 520,50 621,50 621,82 736,82 736,50 843,50 843,82 924,82 924,260 959,260 959,513 756,513 756,480 330,480 330,523 42,523"},
+                {"x": 92, "y": 79, "width": 77, "height": 116, "kind": "gates", "label": ""},
+                {"x": 201, "y": 79, "width": 80, "height": 116, "kind": "gates", "label": ""},
+                {"x": 310, "y": 79, "width": 86, "height": 116, "kind": "gates", "label": ""},
+                {"x": 523, "y": 79, "width": 97, "height": 104, "kind": "gates", "label": ""},
+                {"x": 740, "y": 79, "width": 101, "height": 104, "kind": "gates", "label": ""},
+                {"x": 55, "y": 345, "width": 99, "height": 127, "kind": "service", "label": ""},
+                {"x": 172, "y": 345, "width": 145, "height": 148, "kind": "lounge", "label": "Зал отдыха"},
+                {"x": 421, "y": 350, "width": 143, "height": 107, "kind": "food", "label": "Кафе"},
+                {"x": 623, "y": 350, "width": 101, "height": 109, "kind": "service", "label": ""},
+                {"x": 760, "y": 398, "width": 67, "height": 99, "kind": "transport", "label": ""},
+                {"x": 833, "y": 398, "width": 99, "height": 99, "kind": "transport", "label": ""},
             ],
             "fixtures": [
-                {"x": 85, "y": 365, "width": 55, "height": 20, "kind": "seat"},
-                {"x": 155, "y": 365, "width": 55, "height": 20, "kind": "seat"},
+                {"x": 181, "y": 382, "width": 40, "height": 14, "kind": "seat"},
                 {"x": 225, "y": 365, "width": 55, "height": 20, "kind": "seat"},
-                {"x": 85, "y": 450, "width": 55, "height": 20, "kind": "seat"},
-                {"x": 155, "y": 450, "width": 55, "height": 20, "kind": "seat"},
-                {"x": 225, "y": 450, "width": 55, "height": 20, "kind": "seat"},
-                {"x": 315, "y": 82, "width": 70, "height": 12, "kind": "desk"},
-                {"x": 535, "y": 82, "width": 70, "height": 12, "kind": "desk"},
-                {"x": 755, "y": 82, "width": 70, "height": 12, "kind": "desk"},
+                {"x": 230, "y": 459, "width": 55, "height": 14, "kind": "seat"},
+                {"x": 102, "y": 62, "width": 56, "height": 9, "kind": "door"},
+                {"x": 212, "y": 62, "width": 55, "height": 9, "kind": "door"},
+                {"x": 323, "y": 62, "width": 53, "height": 9, "kind": "door"},
+                {"x": 540, "y": 62, "width": 60, "height": 9, "kind": "door"},
+                {"x": 762, "y": 62, "width": 60, "height": 9, "kind": "door"},
             ],
         },
     ],
@@ -151,8 +161,12 @@ def _edge_distance(edge: Dict[str, Any], nodes: Dict[str, Dict[str, Any]]) -> fl
     return math.hypot(a["x"] - b["x"], a["y"] - b["y"]) * METERS_PER_UNIT
 
 
+def walking_duration(distance: int, vertical: int, pace: str = "slow") -> int:
+    return math.ceil(distance / (SPEED[pace] * 60)) + vertical * 2
+
+
 def build_route(start: str, end: str, accessible: bool = True,
-                terminal: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                terminal: Optional[Dict[str, Any]] = None, pace: str = "slow") -> Dict[str, Any]:
     data = terminal or TERMINAL
     nodes = {n["id"]: n for n in data["nodes"]}
     if start not in nodes or end not in nodes:
@@ -188,19 +202,28 @@ def build_route(start: str, end: str, accessible: bool = True,
         cursor = edge["from"]
     path_edges.reverse()
     node_ids = [start] + [e["to"] for e in path_edges]
+    remaining_distance = distances[end]
+    remaining_vertical = sum(e.get("kind") in ("lift", "stairs") for e in path_edges)
+    total = int(round(remaining_distance / 5.0) * 5)
+    duration = max(1, walking_duration(total, remaining_vertical, pace)) if path_edges else 0
     steps: List[Dict[str, Any]] = []
     for index, edge in enumerate(path_edges):
         target = nodes[edge["to"]]
         source = nodes[edge["from"]]
         kind = edge.get("kind", "walk")
-        distance = int(round(_edge_distance(edge, nodes) / 5.0) * 5)
+        edge_distance = _edge_distance(edge, nodes)
+        distance = int(round(edge_distance / 5.0) * 5)
+        remaining_m = int(round(remaining_distance / 5.0) * 5)
+        remaining_min = max(1, walking_duration(remaining_m, remaining_vertical, pace))
         if kind in ("lift", "stairs"):
             direction = "Поднимитесь" if target["floor"] > source["floor"] else "Спуститесь"
+            arrow = "⇧" if target["floor"] > source["floor"] else "⇩"
             transport = "на лифте" if kind == "lift" else "по лестнице"
             title = f"{direction} {transport} на {target['floor']} этаж"
-            detail = "Дождитесь открытия дверей и выйдите в галерею ожидания." if kind == "lift" else "Держитесь за поручень. Для маршрута без лестниц выберите соответствующую настройку."
+            detail = f"Выйдите на {target['floor']} этаже." if kind == "lift" else "Держитесь за поручень."
         else:
             turn = "Продолжайте движение"
+            arrow = "↑"
             if index:
                 before = nodes[path_edges[index - 1]["from"]]
                 v1 = (source["x"] - before["x"], source["y"] - before["y"])
@@ -210,8 +233,10 @@ def build_route(start: str, end: str, accessible: bool = True,
                 angle = math.degrees(math.atan2(cross, dot))
                 if angle > 40:
                     turn = "Поверните направо"
+                    arrow = "→"
                 elif angle < -40:
                     turn = "Поверните налево"
+                    arrow = "←"
             elif len(path_edges) > 1:
                 turn = "Начните движение"
             title = turn
@@ -219,10 +244,10 @@ def build_route(start: str, end: str, accessible: bool = True,
             if distance:
                 detail += f" — около {distance} м."
         steps.append({"title": title, "detail": detail, "floor": target["floor"],
-                      "node_id": target["id"], "distance_m": distance, "kind": kind})
-    total = int(round(distances[end] / 5.0) * 5)
-    vertical = sum(1 for e in path_edges if e.get("kind") in ("lift", "stairs"))
-    duration = max(1, math.ceil(total / (0.7 * 60)) + vertical * 2)
+                      "node_id": target["id"], "distance_m": distance, "kind": kind, "arrow": arrow,
+                      "remaining_m": remaining_m, "remaining_min": remaining_min})
+        remaining_distance -= edge_distance
+        remaining_vertical -= kind in ("lift", "stairs")
     return {
         "start": start,
         "end": end,

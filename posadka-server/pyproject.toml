@@ -5,12 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "posadka-server"
 version = "1.0.0"
-description = "Посадка без стресса — сервер БД (FastAPI + SQLite) и API для сайта и приложения"
+description = "Посадка без стресса — сервер PostgreSQL и API для сайта и приложения"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
+    "psycopg[binary]>=3.2,<4",
     "posadka-core>=1.0.0",
 ]
 

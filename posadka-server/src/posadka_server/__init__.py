@@ -1,6 +1,6 @@
-"""Сервер БД «Посадка без стресса» (FastAPI + SQLite)."""
+"""Сервер БД «Посадка без стресса» (FastAPI + PostgreSQL)."""
 
 from .app import create_app
-from .db import Database, default_db_path
+from .db import Database, database_url
 
-__all__ = ["create_app", "Database", "default_db_path"]
+__all__ = ["create_app", "Database", "database_url"]
